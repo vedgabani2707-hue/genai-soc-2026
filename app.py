@@ -53,27 +53,22 @@ def build_messages(message, history, persona_name):
         {"role": "system", "content": persona["system_prompt"]}
     ]
     
-    # Prepend few-shot context
     for user_example, assistant_example in persona["few_shot_examples"]:
         messages.append({"role": "user", "content": user_example})
         messages.append({"role": "assistant", "content": assistant_example})
         
-    # Append historical logs dynamically (Handles Gradio 4 list of lists format)
     for user_msg, assistant_msg in history:
         if user_msg:
             messages.append({"role": "user", "content": user_msg})
         if assistant_msg:
-            # If it's a code review markdown preview, we strip it back out or leave it 
+            
             messages.append({"role": "assistant", "content": assistant_msg})
             
-    # Add current user prompt
     messages.append({"role": "user", "content": message})
     return messages
 
-# 3. JSON parsing fallback mechanics for Code Reviewer (Step 6)
 def format_code_review(content):
     try:
-        # Strip potential markdown fence strings if the LLM hallucinated them
         clean_content = content.replace("```json", "").replace("```", "").strip()
         data = json.loads(clean_content)
         
@@ -98,16 +93,13 @@ def format_code_review(content):
             
         return output
     except Exception:
-        # Warning fall-back text for raw JSON parse errors
         return f" **Warning: Failed to parse structural JSON from assistant.**\n\n### Raw Output:\n{content}"
 
 def respond(message, history, persona_name, temperature_value):
     messages = build_messages(message, history, persona_name)
     persona = PERSONAS[persona_name]
     
-    # Check if we expect standard streaming text or non-streamed structural JSON
     if persona["output_format"] == "json":
-        # JSON patterns usually require full responses before evaluation
         response = User.chat.completions.create(
             model="llama-3.3-70b-versatile",
             messages=messages,
@@ -117,7 +109,6 @@ def respond(message, history, persona_name, temperature_value):
         raw_content = response.choices[0].message.content
         yield format_code_review(raw_content)
     else:
-        # Implement streaming response processing (Step 4)
         stream = User.chat.completions.create(
             model="llama-3.3-70b-versatile",
             messages=messages,
@@ -143,7 +134,7 @@ with gr.Blocks(title="PromptForge") as demo:
         )
         temperature = gr.Slider(
             minimum=0.0,
-            maximum=1.5, # Rubric requests bounds up to 1.5
+            maximum=1.5, 
             value=0.7,
             step=0.1,
             label="Temperature Control"
